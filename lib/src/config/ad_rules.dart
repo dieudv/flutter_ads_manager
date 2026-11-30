@@ -12,8 +12,11 @@ class AdRules {
     this.disableBlocksPassiveAds = true,
     this.appOpenMaxAge = const Duration(hours: 4),
     this.sessionResetAfterBackground = const Duration(minutes: 30),
+    this.appOpenResumeMinBackground = const Duration(seconds: 30),
     this.maxLoadRetries = 5,
   });
+
+  final Duration appOpenResumeMinBackground;
 
   /// Ads are shown only when the number of active days is >= this value.
   /// The first day the app is opened counts as day 1, so `3` means ads start on the 3rd active day.

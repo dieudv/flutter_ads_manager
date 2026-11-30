@@ -430,6 +430,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
     // Closing a full-screen ad also fires "resumed": skip if one just closed.
     final lastEnd = _lastFullscreenEndAt;
     if (lastEnd != null && _clock().difference(lastEnd) < const Duration(milliseconds: 1500)) return;
+    if (pausedFor < _policy.rules.appOpenResumeMinBackground) return;
 
     await _controllerFor(p).show();
   }
