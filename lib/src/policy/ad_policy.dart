@@ -14,7 +14,8 @@ class AdPolicy {
     required AdStorage storage,
     AdRules rules = const AdRules(),
     DateTime Function()? now,
-  })  : _storage = storage,
+  })
+      : _storage = storage,
         _rules = rules,
         _now = now ?? DateTime.now;
 
@@ -34,9 +35,11 @@ class AdPolicy {
   DateTime? _lastFullscreenDismissedAt;
 
   AdRules get rules => _rules;
+
   set rules(AdRules value) => _rules = value;
 
   int get activeDays => _activeDays;
+
   bool get isPremium => _isPremium;
 
   /// Loads saved data, records the current app open and starts a new session.

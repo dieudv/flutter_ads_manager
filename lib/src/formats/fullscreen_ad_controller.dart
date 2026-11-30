@@ -12,11 +12,11 @@ import '../policy/ad_gate.dart';
 /// Paid-event (revenue) callback. Declared here so we do not depend on the SDK typedef name
 /// (currently `OnPaidEventCallback`); Dart matches function types structurally.
 typedef AdPaidCallback = void Function(
-  Ad ad,
-  double valueMicros,
-  PrecisionType precision,
-  String currencyCode,
-);
+    Ad ad,
+    double valueMicros,
+    PrecisionType precision,
+    String currencyCode,
+    );
 
 /// Shared lifecycle of a full-screen ad: preload, retry with backoff,
 /// expiry check, show once, then reload automatically.
@@ -32,9 +32,11 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
   DateTime? _loadedAt;
   int _attempt = 0;
   Timer? _retryTimer;
+  Timer? _expiryTimer;
 
-  /// Maximum lifetime of a loaded ad (App Open expires after ~4 hours).
-  Duration? get maxAge => null;
+  /// Maximum lifetime of a loaded ad. Interstitial/rewarded expire after 1h,
+  /// App Open after 4h (overridden in AppOpenController).
+  Duration? get maxAge => const Duration(minutes: 55);
 
   bool get _expired {
     final max = maxAge;
@@ -47,15 +49,14 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
   // ------------------------------------------------------------ cho subclass
 
   @protected
-  void requestAd(String unitId, AdRequest request, void Function(T ad) onLoaded, void Function(LoadAdError error) onFailed);
+  void requestAd(String unitId, AdRequest request, void Function(T ad) onLoaded,
+      void Function(LoadAdError error) onFailed);
 
   @protected
-  void present(
-    T ad,
-    FullScreenContentCallback<T> callback,
-    AdPaidCallback onPaid,
-    void Function(RewardItem reward) onReward,
-  );
+  void present(T ad,
+      FullScreenContentCallback<T> callback,
+      AdPaidCallback onPaid,
+      void Function(RewardItem reward) onReward,);
 
   // ------------------------------------------------------------ load
 
@@ -66,7 +67,9 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
       status.value = AdStatus.loaded;
       return;
     }
-    if (!host.gateLoad(placement).allowed) return;
+    if (!host
+        .gateLoad(placement)
+        .allowed) return;
     final id = host.unitIdOf(placement);
     if (id == null) return;
 
@@ -75,7 +78,9 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
     status.value = AdStatus.loading;
 
     requestAd(id, host.adRequest, (ad) {
-      if (!host.gateLoad(placement).allowed) {
+      if (!host
+          .gateLoad(placement)
+          .allowed) {
         // State changed while loading (premium, disable...).
         ad.dispose();
         status.value = AdStatus.idle;
@@ -83,6 +88,7 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
       }
       _ad = ad;
       _loadedAt = host.now();
+      _scheduleExpiry();
       _attempt = 0;
       status.value = AdStatus.loaded;
       host.events.onAdLoaded(placement);
@@ -90,6 +96,17 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
       status.value = AdStatus.failed;
       host.events.onAdLoadFailed(placement, error);
       _scheduleRetry();
+    });
+  }
+
+  void _scheduleExpiry() {
+    _expiryTimer?.cancel();
+    final max = maxAge;
+    if (max == null) return;
+    _expiryTimer = Timer(max, () {
+      if (status.value != AdStatus.loaded) return;
+      discard();
+      load();
     });
   }
 
@@ -110,8 +127,10 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
   }
 
   void _disposeAd() {
+    _expiryTimer?.cancel();
     _ad?.dispose();
     _ad = null;
+    _expiryTimer?.cancel();
     _loadedAt = null;
   }
 
@@ -192,8 +211,8 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
       present(
         ad,
         callback,
-        (_, valueMicros, precision, currency) => host.events.onAdPaid(placement, valueMicros, precision, currency),
-        (reward) {
+            (_, valueMicros, precision, currency) => host.events.onAdPaid(placement, valueMicros, precision, currency),
+            (reward) {
           earned = true;
           host.events.onAdRewardEarned(placement, reward);
         },

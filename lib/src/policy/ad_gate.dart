@@ -28,7 +28,8 @@ class AdGateResult {
   bool get allowed => reason == AdBlockReason.none;
 
   @override
-  String toString() => allowed
-      ? 'allowed'
-      : 'blocked(${reason.name}${retryAfter != null ? ', retry in ${retryAfter!.inSeconds}s' : ''})';
+  String toString() =>
+      allowed
+          ? 'allowed'
+          : 'blocked(${reason.name}${retryAfter != null ? ', retry in ${retryAfter!.inSeconds}s' : ''})';
 }

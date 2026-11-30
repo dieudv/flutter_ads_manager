@@ -37,8 +37,11 @@ class AdsNative extends StatefulWidget {
   State<AdsNative> createState() => _AdsNativeState();
 }
 
-class _AdsNativeState extends State<AdsNative> {
+class _AdsNativeState extends State<AdsNative> with AutomaticKeepAliveClientMixin {
   final AdsManager _ads = AdsManager.I;
+
+  @override
+  bool get wantKeepAlive => true;
 
   NativeAd? _ad;
   bool _loaded = false;
@@ -160,6 +163,7 @@ class _AdsNativeState extends State<AdsNative> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (!_ads.canShowPassive(widget.placement)) return const SizedBox.shrink();
     final ad = _ad;
     if (ad != null && _loaded) {
