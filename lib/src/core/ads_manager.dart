@@ -125,8 +125,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
   /// - [isPremium]: pass the already-known premium state to avoid flashing ads.
   /// - [gatherConsent]: runs UMP before initializing the SDK (required for EEA/UK users).
   /// - [storage] and [clock]: replace them in tests.
-  Future<void> initialize(
-    AdsConfig config, {
+  Future<void> initialize(AdsConfig config, {
     bool isPremium = false,
     bool gatherConsent = false,
     ConsentDebugSettings? consentDebugSettings,
@@ -226,6 +225,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
   }
 
   void addEventListener(AdsEventListener listener) => _events.listeners.add(listener);
+
   void removeEventListener(AdsEventListener listener) => _events.listeners.remove(listener);
 
   // ------------------------------------------------------------------ show / preload
@@ -233,13 +233,16 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
   void preload(AdPlacement placement) => _controllerFor(placement).load();
 
   Future<AdShowResult> showInterstitial(AdPlacement p) => _show(p, AdFormat.interstitial);
+
   Future<AdShowResult> showRewardedInterstitial(AdPlacement p) => _show(p, AdFormat.rewardedInterstitial);
+
   Future<AdShowResult> showRewarded(AdPlacement p) => _show(p, AdFormat.rewarded);
 
   /// Shows App Open manually. Uses the placement from the config by default.
   Future<AdShowResult> showAppOpen([AdPlacement? placement]) {
     final p = placement ?? _config.appOpenPlacement;
-    if (p == null) return Future.value(const AdShowResult.blocked(AdGateResult.blocked(AdBlockReason.placementDisabled)));
+    if (p == null)
+      return Future.value(const AdShowResult.blocked(AdGateResult.blocked(AdBlockReason.placementDisabled)));
     return _show(p, AdFormat.appOpen);
   }
 
@@ -431,8 +434,12 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
     final lastEnd = _lastFullscreenEndAt;
     if (lastEnd != null && _clock().difference(lastEnd) < const Duration(milliseconds: 1500)) return;
     if (pausedFor < _policy.rules.appOpenResumeMinBackground) return;
-
-    await _controllerFor(p).show();
+    final controller = _controllerFor(p);
+    if (!controller.isReady) {
+      // Expired (or never loaded): give a fresh ad a short chance to load before giving up this resume.
+      await controller.waitUntilReady(const Duration(seconds: 2));
+    }
+    await controller.show();
   }
 }
 
@@ -452,25 +459,34 @@ class _EventDispatcher extends AdsEventListener {
 
   @override
   void onAdLoaded(AdPlacement p) => _each((l) => l.onAdLoaded(p));
+
   @override
   void onAdLoadFailed(AdPlacement p, LoadAdError e) => _each((l) => l.onAdLoadFailed(p, e));
+
   @override
   void onAdShown(AdPlacement p) => _each((l) => l.onAdShown(p));
+
   @override
   void onAdImpression(AdPlacement p) => _each((l) => l.onAdImpression(p));
+
   @override
   void onAdClicked(AdPlacement p) {
     onClick?.call();
     _each((l) => l.onAdClicked(p));
   }
+
   @override
   void onAdDismissed(AdPlacement p) => _each((l) => l.onAdDismissed(p));
+
   @override
   void onAdShowFailed(AdPlacement p, AdError e) => _each((l) => l.onAdShowFailed(p, e));
+
   @override
   void onAdBlocked(AdPlacement p, AdGateResult g) => _each((l) => l.onAdBlocked(p, g));
+
   @override
   void onAdRewardEarned(AdPlacement p, RewardItem r) => _each((l) => l.onAdRewardEarned(p, r));
+
   @override
   void onAdPaid(AdPlacement p, double v, PrecisionType pr, String c) => _each((l) => l.onAdPaid(p, v, pr, c));
 }
