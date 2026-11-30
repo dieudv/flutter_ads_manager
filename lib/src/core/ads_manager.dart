@@ -53,6 +53,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
   AdsConfig _config = const AdsConfig();
   AdPolicy _policy = AdPolicy(storage: MemoryAdStorage());
   DateTime Function() _clock = DateTime.now;
+  Future<void> Function()? _beforeSdkStart;
 
   bool _initialized = false;
   bool _sdkStarted = false;
@@ -131,12 +132,14 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
     ConsentDebugSettings? consentDebugSettings,
     AdStorage? storage,
     DateTime Function()? clock,
+    Future<void> Function()? beforeSdkStart,
   }) async {
     if (_initialized) return;
     WidgetsFlutterBinding.ensureInitialized();
 
     _config = config;
     _clock = clock ?? DateTime.now;
+    _beforeSdkStart = beforeSdkStart;
     _useTestIds = config.useTestIds ?? kDebugMode;
     _disabledPlacements = {...config.disabledPlacements};
     _policy = AdPolicy(storage: storage ?? SharedPrefsAdStorage(), rules: config.rules, now: _clock);
@@ -165,6 +168,11 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
   Future<void> _startSdk() async {
     if (_sdkStarted) return;
     _sdkStarted = true;
+    try {
+      await _beforeSdkStart?.call();
+    } catch (e) {
+      debugPrint('[Ads] beforeSdkStart error: $e');
+    }
     if (_config.testDeviceIds.isNotEmpty) {
       await MobileAds.instance.updateRequestConfiguration(
         RequestConfiguration(testDeviceIds: _config.testDeviceIds),

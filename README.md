@@ -38,6 +38,10 @@ await AdsManager.I.initialize(
   ),
   isPremium: purchased,
   gatherConsent: true,
+  beforeSdkStart: () async {
+    // Optional hook executed after UMP consent gathering and before MobileAds.initialize()
+    // e.g. Request iOS ATT tracking authorization
+  },
 );
 
 // 3. Use
