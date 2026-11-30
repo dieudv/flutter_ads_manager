@@ -24,9 +24,29 @@ import 'ads_host.dart';
 /// It is a [ChangeNotifier]: it notifies whenever the display conditions change
 /// (premium, disable, enough days/session time, consent, placement toggled).
 class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements AdsHost {
-  AdsManager._();
+  AdsManager._() {
+    _events.onClick = suppressNextAppOpen;
+  }
 
   static final AdsManager I = AdsManager._();
+
+  bool _skipNextAppOpen = false;
+  DateTime? _skipRequestedAt;
+
+  /// Call right before sending the user to another app (browser, store, mail...) using a call that
+  /// returns as soon as that app launches. The next resume will not show App Open.
+  void suppressNextAppOpen() {
+    _skipNextAppOpen = true;
+    _skipRequestedAt = _clock();
+  }
+
+  bool _takeSkipFlag() {
+    final at = _skipRequestedAt;
+    final active = _skipNextAppOpen && at != null && _clock().difference(at) < const Duration(minutes: 30);
+    _skipNextAppOpen = false;
+    _skipRequestedAt = null;
+    return active;
+  }
 
   // ------------------------------------------------------------------ state
 
@@ -386,6 +406,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
     final pausedAt = _pausedAt;
     _pausedAt = null;
     final pausedFor = pausedAt == null ? Duration.zero : _clock().difference(pausedAt);
+    final skipAppOpen = _takeSkipFlag();
 
     await _policy.registerAppOpen(); // new day while the app was in the background
     if (pausedFor > _policy.rules.sessionResetAfterBackground) {
@@ -397,7 +418,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
 
     if (!_config.autoShowAppOpenOnResume) return;
     final p = _config.appOpenPlacement;
-    if (p == null || _appOpenSuppressed > 0 || isFullscreenShowing) return;
+    if (p == null || _appOpenSuppressed > 0 || isFullscreenShowing || skipAppOpen) return;
     // Closing a full-screen ad also fires "resumed": skip if one just closed.
     final lastEnd = _lastFullscreenEndAt;
     if (lastEnd != null && _clock().difference(lastEnd) < const Duration(milliseconds: 1500)) return;
@@ -408,6 +429,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
 
 class _EventDispatcher extends AdsEventListener {
   final List<AdsEventListener> listeners = [];
+  VoidCallback? onClick;
 
   void _each(void Function(AdsEventListener l) fn) {
     for (final l in List.of(listeners)) {
@@ -428,7 +450,10 @@ class _EventDispatcher extends AdsEventListener {
   @override
   void onAdImpression(AdPlacement p) => _each((l) => l.onAdImpression(p));
   @override
-  void onAdClicked(AdPlacement p) => _each((l) => l.onAdClicked(p));
+  void onAdClicked(AdPlacement p) {
+    onClick?.call();
+    _each((l) => l.onAdClicked(p));
+  }
   @override
   void onAdDismissed(AdPlacement p) => _each((l) => l.onAdDismissed(p));
   @override

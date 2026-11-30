@@ -83,7 +83,8 @@ Banner/native ads load only while their widget is mounted and the rules allow it
 
 - Cold start: call `await AdsManager.I.showAppOpenOnLaunch()` on the splash screen.
 - Resume: shown automatically when `autoShowAppOpenOnResume` is on (the default). It is not shown right after another full-screen ad closes.
-- Wrap the image picker, permission requests and share sheets with `AdsManager.I.runWithoutAppOpen(() async {...})`.
+- Ad clicks automatically suppress the next App Open. Call `AdsManager.I.suppressNextAppOpen()` manually right before launching external apps or browser/store intents (where the launch call returns immediately).
+- `runWithoutAppOpen` is only for operations whose Future completes when the user returns (permission requests, image picker, share sheet).
 
 ## Analytics
 
