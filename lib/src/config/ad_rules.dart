@@ -18,8 +18,8 @@ class AdRules {
   /// The first day the app is opened counts as day 1, so `3` means ads start on the 3rd active day.
   final int minActiveDays;
 
-  /// Minimum time spent in a session before ads may be shown
-  /// (does not apply to App Open, which is shown when the app opens or resumes).
+  /// Minimum time spent in a session before full-screen ads may be shown
+  /// (does not apply to App Open, banner, or native).
   final Duration minSessionTime;
 
   /// Minimum gap between any two full-screen ads

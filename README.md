@@ -66,7 +66,7 @@ In debug mode Google's test ids are used automatically (set `AdsConfig.useTestId
 | Minimum active days | `AdRules.minActiveDays` | The first day the app is opened is day 1. The day changes by local time, and it is also checked when the app resumes after staying in the background overnight. |
 | Full-screen cooldown | `fullscreenCooldown`, `cooldownOverrides` | One shared reference time for Interstitial, Rewarded Interstitial, Rewarded and App Open, measured from when the ad closes. Kept in memory (reset when the app is killed). |
 | Timed disable | `disableAdsFor(d, accumulate:)` | Persisted. `accumulate: true` adds to the remaining time, `false` resets to now + d. `disableBlocksPassiveAds` chooses whether banner/native are hidden too. |
-| Minimum session time | `minSessionTime` | Counted per session (reset after the app stays in the background longer than `sessionResetAfterBackground`). App Open is exempt because it is shown when the app opens or resumes. |
+| Minimum session time | `minSessionTime` | Counted per session (reset after the app stays in the background longer than `sessionResetAfterBackground`). Applies to full-screen ads except App Open (banner and native are exempt). |
 | Premium | `setPremium(bool)` | Blocks everything, including rewarded; stops loading and discards held ads. |
 | Rewarded | `rewardedBypassRules` | By default skips days, session time, cooldown and disable (so users can accumulate time). It still updates the cooldown reference when closed. |
 

@@ -148,7 +148,7 @@ class AdPolicy {
     if (!load.allowed) return load;
     if (_bypasses(f)) return const AdGateResult.ok();
 
-    if (f != AdFormat.appOpen) {
+    if (f.isFullscreen && f != AdFormat.appOpen) {
       final wait = sessionUnlockIn;
       if (wait != null) return AdGateResult.blocked(AdBlockReason.sessionTooShort, retryAfter: wait);
     }

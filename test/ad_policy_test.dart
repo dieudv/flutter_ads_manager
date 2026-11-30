@@ -152,14 +152,15 @@ void main() {
   });
 
   group('minimum session time', () {
-    test('blocks show but still allows load (preload); app open is exempt', () async {
-      final (policy, clock, _) = await _make(rules: const AdRules(minSessionTime: Duration(seconds: 30)));
+    test('blocks show but still allows load (preload); app open, banner and native are exempt', () async {
+      final (policy, clock, _) = await _make(rules: const AdRules(minSessionTime: Duration(seconds: 60)));
       expect(policy.canLoad(AdFormat.interstitial).allowed, isTrue);
+      expect(policy.canShow(AdFormat.banner).allowed, isTrue);
       expect(policy.canShow(AdFormat.interstitial).reason, AdBlockReason.sessionTooShort);
-      expect(policy.canShow(AdFormat.banner).reason, AdBlockReason.sessionTooShort);
       expect(policy.canShow(AdFormat.appOpen).allowed, isTrue);
+      expect(policy.canShow(AdFormat.rewarded).allowed, isTrue);
 
-      clock.advance(const Duration(seconds: 30));
+      clock.advance(const Duration(seconds: 61));
       expect(policy.canShow(AdFormat.interstitial).allowed, isTrue);
       expect(policy.sessionUnlockIn, isNull);
     });
