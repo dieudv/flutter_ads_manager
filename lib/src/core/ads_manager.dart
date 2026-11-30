@@ -24,15 +24,36 @@ import 'ads_host.dart';
 /// It is a [ChangeNotifier]: it notifies whenever the display conditions change
 /// (premium, disable, enough days/session time, consent, placement toggled).
 class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements AdsHost {
-  AdsManager._();
+  AdsManager._() {
+    _events.onClick = suppressNextAppOpen;
+  }
 
   static final AdsManager I = AdsManager._();
+
+  bool _skipNextAppOpen = false;
+  DateTime? _skipRequestedAt;
+
+  /// Call right before sending the user to another app (browser, store, mail...) using a call that
+  /// returns as soon as that app launches. The next resume will not show App Open.
+  void suppressNextAppOpen() {
+    _skipNextAppOpen = true;
+    _skipRequestedAt = _clock();
+  }
+
+  bool _takeSkipFlag() {
+    final at = _skipRequestedAt;
+    final active = _skipNextAppOpen && at != null && _clock().difference(at) < const Duration(minutes: 30);
+    _skipNextAppOpen = false;
+    _skipRequestedAt = null;
+    return active;
+  }
 
   // ------------------------------------------------------------------ state
 
   AdsConfig _config = const AdsConfig();
   AdPolicy _policy = AdPolicy(storage: MemoryAdStorage());
   DateTime Function() _clock = DateTime.now;
+  Future<void> Function()? _beforeSdkStart;
 
   bool _initialized = false;
   bool _sdkStarted = false;
@@ -111,12 +132,14 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
     ConsentDebugSettings? consentDebugSettings,
     AdStorage? storage,
     DateTime Function()? clock,
+    Future<void> Function()? beforeSdkStart,
   }) async {
     if (_initialized) return;
     WidgetsFlutterBinding.ensureInitialized();
 
     _config = config;
     _clock = clock ?? DateTime.now;
+    _beforeSdkStart = beforeSdkStart;
     _useTestIds = config.useTestIds ?? kDebugMode;
     _disabledPlacements = {...config.disabledPlacements};
     _policy = AdPolicy(storage: storage ?? SharedPrefsAdStorage(), rules: config.rules, now: _clock);
@@ -145,6 +168,11 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
   Future<void> _startSdk() async {
     if (_sdkStarted) return;
     _sdkStarted = true;
+    try {
+      await _beforeSdkStart?.call();
+    } catch (e) {
+      debugPrint('[Ads] beforeSdkStart error: $e');
+    }
     if (_config.testDeviceIds.isNotEmpty) {
       await MobileAds.instance.updateRequestConfiguration(
         RequestConfiguration(testDeviceIds: _config.testDeviceIds),
@@ -386,6 +414,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
     final pausedAt = _pausedAt;
     _pausedAt = null;
     final pausedFor = pausedAt == null ? Duration.zero : _clock().difference(pausedAt);
+    final skipAppOpen = _takeSkipFlag();
 
     await _policy.registerAppOpen(); // new day while the app was in the background
     if (pausedFor > _policy.rules.sessionResetAfterBackground) {
@@ -397,7 +426,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
 
     if (!_config.autoShowAppOpenOnResume) return;
     final p = _config.appOpenPlacement;
-    if (p == null || _appOpenSuppressed > 0 || isFullscreenShowing) return;
+    if (p == null || _appOpenSuppressed > 0 || isFullscreenShowing || skipAppOpen) return;
     // Closing a full-screen ad also fires "resumed": skip if one just closed.
     final lastEnd = _lastFullscreenEndAt;
     if (lastEnd != null && _clock().difference(lastEnd) < const Duration(milliseconds: 1500)) return;
@@ -408,6 +437,7 @@ class AdsManager extends ChangeNotifier with WidgetsBindingObserver implements A
 
 class _EventDispatcher extends AdsEventListener {
   final List<AdsEventListener> listeners = [];
+  VoidCallback? onClick;
 
   void _each(void Function(AdsEventListener l) fn) {
     for (final l in List.of(listeners)) {
@@ -428,7 +458,10 @@ class _EventDispatcher extends AdsEventListener {
   @override
   void onAdImpression(AdPlacement p) => _each((l) => l.onAdImpression(p));
   @override
-  void onAdClicked(AdPlacement p) => _each((l) => l.onAdClicked(p));
+  void onAdClicked(AdPlacement p) {
+    onClick?.call();
+    _each((l) => l.onAdClicked(p));
+  }
   @override
   void onAdDismissed(AdPlacement p) => _each((l) => l.onAdDismissed(p));
   @override

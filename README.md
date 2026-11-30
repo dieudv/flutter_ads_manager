@@ -38,6 +38,10 @@ await AdsManager.I.initialize(
   ),
   isPremium: purchased,
   gatherConsent: true,
+  beforeSdkStart: () async {
+    // Optional hook executed after UMP consent gathering and before MobileAds.initialize()
+    // e.g. Request iOS ATT tracking authorization
+  },
 );
 
 // 3. Use
@@ -63,10 +67,10 @@ In debug mode Google's test ids are used automatically (set `AdsConfig.useTestId
 
 | Rule | Configuration | Notes |
 |---|---|---|
-| Minimum active days | `AdRules.minActiveDays` | The first day the app is opened is day 1. The day changes by local time, and it is also checked when the app resumes after staying in the background overnight. |
+| Minimum active days | `minActiveDays`, `minActiveDaysFullscreen` | The first day the app is opened is day 1. Can specify separate `minActiveDaysFullscreen` for full-screen ads. The day changes by local time, and it is also checked when the app resumes after staying in the background overnight. |
 | Full-screen cooldown | `fullscreenCooldown`, `cooldownOverrides` | One shared reference time for Interstitial, Rewarded Interstitial, Rewarded and App Open, measured from when the ad closes. Kept in memory (reset when the app is killed). |
 | Timed disable | `disableAdsFor(d, accumulate:)` | Persisted. `accumulate: true` adds to the remaining time, `false` resets to now + d. `disableBlocksPassiveAds` chooses whether banner/native are hidden too. |
-| Minimum session time | `minSessionTime` | Counted per session (reset after the app stays in the background longer than `sessionResetAfterBackground`). App Open is exempt because it is shown when the app opens or resumes. |
+| Minimum session time | `minSessionTime` | Counted per session (reset after the app stays in the background longer than `sessionResetAfterBackground`). Applies to full-screen ads except App Open (banner and native are exempt). |
 | Premium | `setPremium(bool)` | Blocks everything, including rewarded; stops loading and discards held ads. |
 | Rewarded | `rewardedBypassRules` | By default skips days, session time, cooldown and disable (so users can accumulate time). It still updates the cooldown reference when closed. |
 
@@ -83,7 +87,8 @@ Banner/native ads load only while their widget is mounted and the rules allow it
 
 - Cold start: call `await AdsManager.I.showAppOpenOnLaunch()` on the splash screen.
 - Resume: shown automatically when `autoShowAppOpenOnResume` is on (the default). It is not shown right after another full-screen ad closes.
-- Wrap the image picker, permission requests and share sheets with `AdsManager.I.runWithoutAppOpen(() async {...})`.
+- Ad clicks automatically suppress the next App Open. Call `AdsManager.I.suppressNextAppOpen()` manually right before launching external apps or browser/store intents (where the launch call returns immediately).
+- `runWithoutAppOpen` is only for operations whose Future completes when the user returns (permission requests, image picker, share sheet).
 
 ## Analytics
 
