@@ -4,6 +4,7 @@ import 'ad_format.dart';
 class AdRules {
   const AdRules({
     this.minActiveDays = 1,
+    this.minActiveDaysFullscreen,
     this.minSessionTime = Duration.zero,
     this.fullscreenCooldown = const Duration(seconds: 60),
     this.cooldownOverrides = const {},
@@ -17,6 +18,9 @@ class AdRules {
   /// Ads are shown only when the number of active days is >= this value.
   /// The first day the app is opened counts as day 1, so `3` means ads start on the 3rd active day.
   final int minActiveDays;
+
+  /// Minimum active days required specifically for full-screen ads. If `null`, [minActiveDays] is used.
+  final int? minActiveDaysFullscreen;
 
   /// Minimum time spent in a session before full-screen ads may be shown
   /// (does not apply to App Open, banner, or native).
@@ -48,8 +52,11 @@ class AdRules {
 
   Duration cooldownFor(AdFormat f) => cooldownOverrides[f] ?? fullscreenCooldown;
 
+  int minActiveDaysFor(AdFormat f) => f.isFullscreen ? (minActiveDaysFullscreen ?? minActiveDays) : minActiveDays;
+
   AdRules copyWith({
     int? minActiveDays,
+    int? minActiveDaysFullscreen,
     Duration? minSessionTime,
     Duration? fullscreenCooldown,
     Map<AdFormat, Duration>? cooldownOverrides,
@@ -61,6 +68,7 @@ class AdRules {
   }) =>
       AdRules(
         minActiveDays: minActiveDays ?? this.minActiveDays,
+        minActiveDaysFullscreen: minActiveDaysFullscreen ?? this.minActiveDaysFullscreen,
         minSessionTime: minSessionTime ?? this.minSessionTime,
         fullscreenCooldown: fullscreenCooldown ?? this.fullscreenCooldown,
         cooldownOverrides: cooldownOverrides ?? this.cooldownOverrides,

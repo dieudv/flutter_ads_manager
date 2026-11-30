@@ -132,7 +132,7 @@ class AdPolicy {
   AdGateResult canLoad(AdFormat f) {
     if (_isPremium) return const AdGateResult.blocked(AdBlockReason.premium);
     if (_bypasses(f)) return const AdGateResult.ok();
-    if (_activeDays < _rules.minActiveDays) {
+    if (_activeDays < _rules.minActiveDaysFor(f)) {
       return const AdGateResult.blocked(AdBlockReason.notEnoughActiveDays);
     }
     final disabled = disabledRemaining;

@@ -50,6 +50,38 @@ void main() {
       expect(policy.canShow(AdFormat.interstitial).allowed, isTrue);
     });
 
+    test('minActiveDaysFullscreen separates active days requirement for full-screen ads', () async {
+      final store = MemoryAdStorage();
+      store.data['active_days'] = 0;
+      store.data['last_open_date'] = '2000-01-01';
+      final (policy, _, _) = await _make(
+        rules: const AdRules(minActiveDays: 1, minActiveDaysFullscreen: 2),
+        storage: store,
+        start: DateTime(2026, 1, 1),
+      );
+      expect(policy.activeDays, 1);
+      expect(policy.canShow(AdFormat.banner).allowed, isTrue);
+      expect(policy.canShow(AdFormat.interstitial).reason, AdBlockReason.notEnoughActiveDays);
+      expect(policy.canShow(AdFormat.appOpen).reason, AdBlockReason.notEnoughActiveDays);
+      expect(policy.canShow(AdFormat.rewarded).allowed, isTrue);
+
+      final store2 = MemoryAdStorage();
+      store2.data['active_days'] = 1;
+      store2.data['last_open_date'] = '2000-01-01';
+      final (policy2, _, _) = await _make(
+        rules: const AdRules(minActiveDays: 1, minActiveDaysFullscreen: 2),
+        storage: store2,
+        start: DateTime(2026, 1, 1),
+      );
+      expect(policy2.activeDays, 2);
+      expect(policy2.canShow(AdFormat.interstitial).allowed, isTrue);
+    });
+
+    test('minActiveDaysFullscreen == null makes full-screen follow minActiveDays', () async {
+      final (policy, _, _) = await _make(rules: const AdRules(minActiveDays: 1));
+      expect(policy.canShow(AdFormat.interstitial).allowed, isTrue);
+    });
+
     test('data persists across launches', () async {
       final (_, clock, store) = await _make();
       clock.advance(const Duration(days: 1));
