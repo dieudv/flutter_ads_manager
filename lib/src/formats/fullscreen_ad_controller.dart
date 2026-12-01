@@ -86,6 +86,7 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
         status.value = AdStatus.idle;
         return;
       }
+      _ad?.dispose();
       _ad = ad;
       _loadedAt = host.now();
       _scheduleExpiry();
@@ -114,6 +115,7 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
     if (_attempt >= host.rules.maxLoadRetries) return;
     final seconds = math.min(60, 2 << _attempt);
     _attempt++;
+    _retryTimer?.cancel();
     _retryTimer = Timer(Duration(seconds: seconds), load);
   }
 
@@ -130,7 +132,6 @@ abstract class FullscreenAdController<T extends AdWithoutView> {
     _expiryTimer?.cancel();
     _ad?.dispose();
     _ad = null;
-    _expiryTimer?.cancel();
     _loadedAt = null;
   }
 
